@@ -3,7 +3,6 @@ PSR.assert_version(">0.22.0");
 local function save_dashboard()
     local battery = Battery();
     local hydro = Hydro();
-    local generic = Generic();
     local powerinjection = PowerInjection();
     local renewable = Renewable();
     local study = Study();
@@ -32,10 +31,6 @@ local function save_dashboard()
     local tab_generation = Tab("Generation");
     tab_generation:set_icon("activity");
     tab_generation:push("# Generation");
-
-    local tab_solution_quality = Tab("Solution quality");
-    tab_solution_quality:set_icon("line-chart");
-    tab_solution_quality:push("# Solution quality");
 
     for _, item in pairs(suffixes) do
         -- GENERATION --
@@ -142,49 +137,11 @@ local function save_dashboard()
         tab_costs:push(chart);
     end
 
-    -- SOLUTION QUALITY --
-    local sddpconvd = generic:load("sddpconvd"):set_stage_type(0);
-    if sddpconvd:loaded() then
-        local objcop = generic:load("objcop");
-        local sddpcuts = generic:load("sddpcuts"):set_stage_type(0);
-
-        local chart = Chart("Convergence report");
-        chart:add_area_range(
-            sddpconvd:select_agent("Zsup-Tol"),
-            sddpconvd:select_agent("Zsup+Tol"),
-            {color="#bdccdc", showInLegend=false, xUnit="iterations"}
-        );
-        chart:add_line(sddpconvd:select_agent("Zinf"), {color="#f28e2b", dashStyle = "dash" });
-        chart:add_line(sddpconvd:select_agent("Zsup"), {color="#547eaa", dashStyle = "dash" });
-        tab_solution_quality:push(chart);
-
-        local chart = Chart("Breakdown of total operating costs");
-        local costs = objcop:aggregate_scenarios(BY_AVERAGE()):aggregate_blocks(BY_SUM()):aggregate_stages(BY_SUM()):select_agents_by_regex("(Pen|Cost)(.*)");
-        chart:add_pie(costs:select_agents(costs:gt(0)));
-        tab_solution_quality:push(chart);
-
-        local chart = Chart("Breakdown of total revenues");
-        local revenue = objcop:aggregate_scenarios(BY_AVERAGE()):aggregate_blocks(BY_SUM()):aggregate_stages(BY_SUM()):select_agents_by_regex("(Revenue)(.*)");
-        chart:add_pie(-revenue:select_agents(revenue:lt(0)));
-        tab_solution_quality:push(chart);
-
-        local chart = Chart("Number of cuts");
-        chart:add_line(
-            sddpcuts:select_agent("Optimality"), 
-            {color="#547eaa", xUnit="iterations"}
-        );
-        chart:add_line(sddpcuts:select_agent("Feasibility"), {color="#f28e2b"});
-        tab_solution_quality:push(chart);
-    end
-
     -- DASHBOARD --
     local dashboard = Dashboard();
     dashboard:set_title("SDDP");
     dashboard:push(tab_generation);
     dashboard:push(tab_costs);
-    if sddpconvd:loaded() then
-        dashboard:push(tab_solution_quality);
-    end
     dashboard:save("dashboard");
 end
 

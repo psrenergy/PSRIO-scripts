@@ -152,7 +152,7 @@ if( revenues:loaded() ) then
     revenues:aggregate_scenarios(BY_AVERAGE()):remove_zeros():save("sddp_dashboard_rev_avg");
     
     -- sddp_dashboard_rev_disp
-	local disp_agg = costs:aggregate_agents(BY_SUM(), "P10"):save_cache();
+	local disp_agg = revenues:aggregate_agents(BY_SUM(), "P10"):save_cache();
     local x = disp_agg:aggregate_stages(BY_SUM()):aggregate_scenarios(BY_SUM()):aggregate_blocks(BY_SUM()):to_list()[1];
     if x > 0.0 then
 		local disp = concatenate(
@@ -168,7 +168,14 @@ end
 -- DEFICIT RISK
 -----------------------------------------------------------------------------------------------
 local defrisk = require("sddp-reports/sddprisk")();
-defrisk:save("sddprisk");
+local defrisk_output_name = "sddprisk";
+for _, extension in ipairs({ ".csv", ".bin", ".dat", ".hdr" }) do
+	if Study():file_exists(defrisk_output_name .. extension) then
+		defrisk_output_name = defrisk_output_name .. "_psrio";
+		break;
+	end
+end
+defrisk:save(defrisk_output_name);
 
 -----------------------------------------------------------------------------------------------
 -- VIOLATIONS

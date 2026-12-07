@@ -1,6 +1,16 @@
 -- Verifying format option
 is_csv = Study():get_parameter("BINF",0) == 0;
 
+local function output_name(name)
+  local study = Study();
+  for _, extension in ipairs({ ".csv", ".bin", ".dat", ".hdr" }) do
+    if study:file_exists(name .. extension) then
+      return name .. "_psrio"
+    end
+  end
+  return name
+end
+
 -- ENEMBP - Percentual of stored energy by reservatory
 local enembp = require("sddp/enembp")():select_outputs_stages();
 if enembp:is_hourly() then
@@ -15,7 +25,7 @@ usernw:save("usernw", {variable_by_block=2, csv=is_csv});
 
 -- VERE15 - Expected value of the percentage of rationing with respect to the load
 local vere15 = require("sddp/vere15")():select_outputs_stages();
-vere15:save("vere15",{csv=is_csv});
+vere15:save(output_name("vere15"),{csv=is_csv});
 
 -- POTCSP - CSP capacity scenario
 csp = ConcentratedSolarPower();
