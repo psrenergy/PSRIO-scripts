@@ -1,0 +1,84 @@
+# Template do workflow do Semgrep para os repositórios de aplicação.
+# Para usar, copie para .github/workflows/semgrep.yml no repositório de destino.
+#
+# Roda em modo OSS, sem SEMGREP_APP_TOKEN. Se o token estiver definido junto
+# com SEMGREP_RULES, o semgrep ci se recusa a rodar.
+#
+# No pull request, o semgrep ci compara com o merge-base da branch de destino
+# e só reporta o que o PR introduz. Achado novo deixa o check vermelho. O merge
+# só fica bloqueado se o check for marcado como obrigatório na branch protection.
+# No push, o scan é do repositório inteiro e achado vira aviso, sem falhar o job.
+# Erro do scanner falha o job nos dois casos.
+name: Semgrep
+
+on:
+  pull_request:
+    branches:
+      - master
+      - main
+      - develop
+      - 'hotfix/**'
+      - 'release/**'
+      - 'support/**'
+  push:
+    branches:
+      - master
+      - main
+      - develop
+      # Branches de release candidate, como feature/5.0.0-rc17 no PSRIO.
+      - '**-rc[0-9]*'
+    tags:
+      # Release candidates no formato 18.0.11rc15 (sddp, optgen, optgen2, optmain).
+      - '*rc[0-9]*'
+      # Release candidates no formato v4.16-rc.5 (psrcloud, PSRCloudConsole).
+      - '*-rc.*'
+
+jobs:
+  semgrep:
+    name: semgrep/ci
+    # Runner efêmero do 1up. O medium (4 GB) é o menor que serve, porque no
+    # small (2 GB) o semgrep ci esgota a memória e o runner trava. O 1up só
+    # atende repositório privado ou interno, e em repositório público o
+    # runs-on precisa ser ubuntu-latest.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    container:
+      image: semgrep/semgrep:1.179.0
+    env:
+      # Se o repositório tiver Python, acrescente p/python. Se tiver JavaScript
+      # ou TypeScript, acrescente p/javascript. São os únicos packs de linguagem
+      # que trazem regra além destas três. O p/csharp e o p/c não acrescentam
+      # nada, e o p/cpp, o p/julia, o p/fortran e o p/vbnet não existem. Um pack
+      # que não existe faz o semgrep sair com 2, e o job falha em todo PR e push.
+      SEMGREP_RULES: p/security-audit p/owasp-top-ten p/secrets
+    steps:
+      # Fixado por SHA. Com a tag @v4, a regra github-actions-mutable-action-tag
+      # acusa a própria linha, e o PR que adiciona este arquivo fica vermelho.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Exit 1 significa achados. No PR ele falha o job, e no push vira aviso.
+      # Qualquer outro código não zero é erro do scanner e falha o job. Sem
+      # --no-suppress-errors, o semgrep ci transforma o erro em exit 0.
+      - name: Semgrep scan
+        run: |
+          status=0
+          semgrep ci --no-suppress-errors || status=$?
+          if [ "$status" -eq 1 ]; then
+            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+              echo "::error::Semgrep encontrou achados novos neste PR. Veja o log do passo Semgrep scan."
+              exit 1
+            fi
+            echo "::warning::Semgrep encontrou achados. Veja o log do passo Semgrep scan."
+            exit 0
+          fi
+          exit "$status"
+      # A imagem semgrep/semgrep não declara USER, então o container roda como
+      # root e tudo que o checkout grava fica com dono root. Sem este passo, o
+      # runner não consegue limpar o workspace e o próximo job sem container
+      # falha no checkout.
+      - name: Devolver o workspace ao usuário do runner
+        if: always()
+        run: |
+          runner_owner=$(stat -c '%u:%g' "$(dirname "$GITHUB_WORKSPACE")")
+          chown -R "$runner_owner" "$GITHUB_WORKSPACE"
