@@ -2100,6 +2100,7 @@ function create_gen_report(col_struct)
     renw_csp_report_name = dictionary.total_renewable_csp[LANGUAGE];
 
     local systems_data = {};
+    local systems_order = {};
     local has_more_than_one_study = studies > 1;
     for i = 1, studies do
 
@@ -2182,6 +2183,7 @@ function create_gen_report(col_struct)
                     pot_inj = {},
                     deficit = {},
                 };
+                table.insert(systems_order, agent);
             end
 
             table.insert(systems_data[agent].hydro, system_total_hydro_gen);
@@ -2208,7 +2210,8 @@ function create_gen_report(col_struct)
   
     end
 
-    for agent, data in pairs(systems_data) do
+    for _, agent in ipairs(systems_order) do
+        local data = systems_data[agent];
         local chart_tot_gerhid = Chart(dictionary.total_hydro[LANGUAGE]);
         local chart_tot_gerter = Chart(dictionary.total_thermal[LANGUAGE]);
         local chart_tot_renw_other = Chart(dictionary.total_renewable_other[LANGUAGE]);
