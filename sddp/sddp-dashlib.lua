@@ -1655,9 +1655,9 @@ function create_costs_and_revs(col_struct, tab)
         local discount_rate = require("sddp/discount_rate");
         local costs = (max(objcop(i), 0) / discount_rate(i):select_stages_of_outputs()):save_cache();
 
-        -- sddp_dashboard_cost_tot
+        -- Keep the stage and scenario breakdown separate from the reports total.
         if studies == 1 then
-            costs:remove_zeros():save("sddp_dashboard_cost_tot");
+            costs:remove_zeros():save("sddp_dashboard_cost_tot_by_stage_scenario");
         end
 
         local costs_agg = costs:aggregate_agents(BY_SUM(), "Total cost");
