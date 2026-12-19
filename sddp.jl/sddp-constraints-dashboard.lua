@@ -5,19 +5,25 @@ local hydro = Hydro();
 local function add_aggregated_chart(tab, output)
     local label = output .. "_aggregated";
 
-    hydro:load(output)
+    local ok, data = pcall(hydro.load_or_error, hydro, output);
+    if not ok then
+        if not tostring(data):find(output .. " not found", 1, true) then error(data) end
+        info("No constraint data for " .. output);
+        return;
+    end
+    local total = data
         :aggregate_agents(BY_SUM(), "Total Hydro")
         :aggregate_scenarios(BY_AVERAGE())
-        :aggregate_blocks(BY_SUM())
-        :save(label);
-    
-    local chart = Chart();
-    chart:push(label, "line");
+        :aggregate_blocks(BY_SUM());
+    total:save(label);
+
+    local chart = Chart(output);
+    chart:add_line(total);
     tab:push(chart);
 end
 
-local tab = Tab();
-add_aggregated_chart(tab, "volfin_last_block");
+local tab = Tab("Hydro constraints");
+add_aggregated_chart(tab, "volfin_");
 add_aggregated_chart(tab, "constraint_max_total_outflow");
 add_aggregated_chart(tab, "constraint_min_total_outflow");
 add_aggregated_chart(tab, "constraint_min_turbining");
